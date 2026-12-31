@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8">
+    <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Kereta Terakhir · KRL Lin Bogor</title>
+    <link rel="shortcut icon" href="TemplateData/favicon.ico">
+    <style>
+      html, body {
+        margin: 0; padding: 0; width: 100%; height: 100%;
+        background: #070808; color: #e8e4da;
+        font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+        overflow: hidden;
+      }
+      #unity-container {
+        width: 100%; height: 100%;
+        display: flex; align-items: center; justify-content: center;
+        position: relative;
+      }
+      #unity-fullscreen-container {
+        width: 100%; height: 100%;
+        display: flex; align-items: center; justify-content: center;
+        position: relative;
+      }
+      #unity-canvas {
+        width: 100%; height: 100%;
+        max-width: 100vw; max-height: 100vh;
+        aspect-ratio: 16 / 9;
+        object-fit: contain;
+        background: #070808;
+        display: block;
+      }
+      #unity-loading-container {
+        position: absolute; inset: 0;
+        display: flex; flex-direction: column;
+        align-items: center; justify-content: center;
+        background: radial-gradient(circle at center, #141717 0%, #070808 75%);
+        z-index: 10;
+      }
+      .krl-title {
+        font-size: clamp(26px, 5vw, 52px);
+        letter-spacing: 0.14em;
+        font-weight: 600;
+        color: #f0ece2;
+        margin-bottom: 6px;
+      }
+      .krl-sub {
+        font-size: 14px;
+        letter-spacing: 0.08em;
+        color: #b8aa95;
+        margin-bottom: 26px;
+      }
+      .bar-track {
+        width: min(360px, 78vw); height: 6px;
+        background: rgba(255,255,255,0.12);
+        border-radius: 3px; overflow: hidden;
+      }
+      #unity-progress-bar-full {
+        width: 0%; height: 100%;
+        background: linear-gradient(90deg, #b82828, #e64234);
+        transition: width 0.12s linear;
+      }
+      #loading-status {
+        margin-top: 12px;
+        font-size: 13px;
+        color: #a9a295;
+      }
+      #fs-btn {
+        position: fixed; right: 14px; bottom: 14px; z-index: 20;
+        background: rgba(16, 18, 18, 0.72);
+        color: #e8e4da;
+        border: 1px solid rgba(232, 228, 218, 0.25);
+        padding: 6px 12px; font-size: 12px; cursor: pointer;
+        border-radius: 4px;
+      }
+      #fs-btn:hover { background: rgba(40, 42, 42, 0.9); }
+      #unity-warning {
+        position: fixed; top: 10px; left: 50%; transform: translateX(-50%);
+        z-index: 30; max-width: 90vw;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="unity-container">
+      <div id="unity-fullscreen-container">
+        <canvas id="unity-canvas" tabindex="-1"></canvas>
+        <div id="unity-loading-container">
+          <div class="krl-title">KERETA TERAKHIR</div>
+          <div class="krl-sub">KRL Lin Bogor · UI → Citayam → Bojong Gede → Cilebut → Bogor</div>
+          <div class="bar-track"><div id="unity-progress-bar-full"></div></div>
+          <div id="loading-status">Memuat aset KRL... 0%</div>
+        </div>
+      </div>
+      <div id="unity-warning"></div>
+      <button id="fs-btn" title="Layar penuh">⛶ Layar penuh</button>
+    </div>
+    <script>
+      const canvas = document.querySelector("#unity-canvas");
+      const loadingContainer = document.querySelector("#unity-loading-container");
+      const progressBarFull = document.querySelector("#unity-progress-bar-full");
+      const loadingStatus = document.querySelector("#loading-status");
+
+      function setProgress(pct, label) {
+        const clamped = Math.max(0, Math.min(100, pct));
+        progressBarFull.style.width = clamped.toFixed(1) + "%";
+        if (label) loadingStatus.textContent = label;
+      }
+
+      function unityShowBanner(msg, type) {
+        const warningBanner = document.querySelector("#unity-warning");
+        const div = document.createElement("div");
+        div.innerHTML = msg;
+        div.style.cssText = type === "error"
+          ? "background:#a61c1c;color:#fff;padding:10px 14px;border-radius:4px;margin-bottom:6px;"
+          : "background:#8a6d1d;color:#fff;padding:8px 12px;border-radius:4px;margin-bottom:6px;";
+        warningBanner.appendChild(div);
+        if (type !== "error") setTimeout(() => div.remove(), 5000);
+      }
+
+      async function fetchChunkedData(urls, onProgress) {
+        const results = new Array(urls.length);
+        const loaded = new Array(urls.length).fill(0);
+        const totals = new Array(urls.length).fill(76500000);
+
+        await Promise.all(urls.map(async (url, idx) => {
+          const resp = await fetch(url);
+          if (!resp.ok) throw new Error("Gagal mengunduh " + url + " (HTTP " + resp.status + ")");
+          const lenHdr = resp.headers.get("Content-Length");
+          if (lenHdr) totals[idx] = parseInt(lenHdr, 10) || totals[idx];
+          const reader = resp.body.getReader();
+          const parts = [];
+          while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            parts.push(value);
+            loaded[idx] += value.byteLength;
+            const sumLoaded = loaded.reduce((a, b) => a + b, 0);
+            const sumTotal = totals.reduce((a, b) => a + b, 0);
+            onProgress(sumLoaded / Math.max(1, sumTotal), sumLoaded, sumTotal);
+          }
+          results[idx] = new Blob(parts);
+        }));
+
+        return URL.createObjectURL(new Blob(results, { type: "application/octet-stream" }));
+      }
+
+      const buildUrl = "Build";
+      const loaderUrl = buildUrl + "/WebGL.loader.js";
+      const dataParts = [
+        buildUrl + "/WebGL.data.part0",
+        buildUrl + "/WebGL.data.part1"
+      ];
+
+      const script = document.createElement("script");
+      script.src = loaderUrl;
+      script.onload = async () => {
+        try {
+          const blobDataUrl = await fetchChunkedData(dataParts, (ratio, got, tot) => {
+            const mbGot = (got / 1048576).toFixed(1);
+            const mbTot = (tot / 1048576).toFixed(1);
+            setProgress(ratio * 78, `Mengunduh aset KRL... ${mbGot} / ${mbTot} MB`);
+          });
+
+          setProgress(80, "Menyiapkan mesin WebGL...");
+          const config = {
+            arguments: [],
+            dataUrl: blobDataUrl,
+            frameworkUrl: buildUrl + "/WebGL.framework.js.unityweb",
+            codeUrl: buildUrl + "/WebGL.wasm.unityweb",
+            streamingAssetsUrl: "StreamingAssets",
+            fullscreenElementID: "unity-fullscreen-container",
+            companyName: "Dewabrata",
+            productName: "Kereta Terakhir - KRL Lin Bogor",
+            productVersion: "1.0",
+            showBanner: unityShowBanner
+          };
+
+          const unityInstance = await createUnityInstance(canvas, config, (p) => {
+            setProgress(80 + p * 20, `Memulai permainan... ${Math.round(80 + p * 20)}%`);
+          });
+
+          URL.revokeObjectURL(blobDataUrl);
+          loadingContainer.style.display = "none";
+
+          document.querySelector("#fs-btn").onclick = () => {
+            unityInstance.SetFullscreen(1);
+          };
+        } catch (err) {
+          unityShowBanner(String(err), "error");
+          loadingStatus.textContent = "Terjadi kesalahan memuat game.";
+        }
+      };
+      document.body.appendChild(script);
+    </script>
+  </body>
+</html>
