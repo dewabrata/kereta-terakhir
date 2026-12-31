@@ -176,7 +176,7 @@
 
       async function enterLandscapeFullscreen() {
         try {
-          const el = fsContainer || document.documentElement;
+          const el = document.documentElement;
           if (!document.fullscreenElement && !document.webkitFullscreenElement) {
             if (el.requestFullscreen) await el.requestFullscreen({ navigationUI: "hide" });
             else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
@@ -189,6 +189,13 @@
         } catch (_) {}
         updateOrientationOverlay();
       }
+
+      function updateFsButton() {
+        const inFs = !!(document.fullscreenElement || document.webkitFullscreenElement);
+        document.querySelector("#fs-btn").style.display = inFs ? "none" : "block";
+      }
+      document.addEventListener("fullscreenchange", () => { updateFsButton(); updateOrientationOverlay(); });
+      document.addEventListener("webkitfullscreenchange", () => { updateFsButton(); updateOrientationOverlay(); });
 
       function updateOrientationOverlay() {
         if (!isMobile || dismissRotate) {
@@ -204,12 +211,14 @@
         window.addEventListener("resize", updateOrientationOverlay);
         window.addEventListener("orientationchange", () => setTimeout(updateOrientationOverlay, 120));
 
-        // Auto-enter fullscreen + landscape lock on the very first touch/tap anywhere
+        // Chrome Android requires click/touchend (not pointerdown) as a trusted user activation for fullscreen + orientation.lock
         const autoEnterOnce = () => {
           enterLandscapeFullscreen();
-          window.removeEventListener("pointerdown", autoEnterOnce);
+          window.removeEventListener("click", autoEnterOnce, true);
+          window.removeEventListener("touchend", autoEnterOnce, true);
         };
-        window.addEventListener("pointerdown", autoEnterOnce, { passive: true });
+        window.addEventListener("click", autoEnterOnce, true);
+        window.addEventListener("touchend", autoEnterOnce, true);
 
         document.querySelector("#enter-landscape-btn").onclick = async () => {
           await enterLandscapeFullscreen();
