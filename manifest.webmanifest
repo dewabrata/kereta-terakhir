@@ -1,0 +1,9 @@
+{
+  "name": "Kereta Terakhir · KRL Lin Bogor",
+  "short_name": "Kereta Terakhir",
+  "start_url": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#070808",
+  "theme_color": "#070808"
+}

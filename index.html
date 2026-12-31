@@ -3,53 +3,66 @@
   <head>
     <meta charset="utf-8">
     <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="theme-color" content="#070808">
+    <link rel="manifest" href="manifest.webmanifest">
     <title>Kereta Terakhir · KRL Lin Bogor</title>
     <link rel="shortcut icon" href="TemplateData/favicon.ico">
     <style>
       html, body {
-        margin: 0; padding: 0; width: 100%; height: 100%;
+        margin: 0; padding: 0;
+        width: 100vw; height: 100dvh;
         background: #070808; color: #e8e4da;
         font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
         overflow: hidden;
+        touch-action: none;
+        overscroll-behavior: none;
+        user-select: none;
+        -webkit-user-select: none;
+        -webkit-touch-callout: none;
       }
-      #unity-container {
+      #unity-container, #unity-fullscreen-container {
         width: 100%; height: 100%;
         display: flex; align-items: center; justify-content: center;
         position: relative;
-      }
-      #unity-fullscreen-container {
-        width: 100%; height: 100%;
-        display: flex; align-items: center; justify-content: center;
-        position: relative;
+        background: #070808;
       }
       #unity-canvas {
         width: 100%; height: 100%;
-        max-width: 100vw; max-height: 100vh;
-        aspect-ratio: 16 / 9;
-        object-fit: contain;
+        max-width: 100vw; max-height: 100dvh;
         background: #070808;
         display: block;
+        touch-action: none;
+      }
+      @media (min-aspect-ratio: 16/9) {
+        #unity-canvas { width: calc(100dvh * 16 / 9); height: 100dvh; }
+      }
+      @media (max-aspect-ratio: 16/9) {
+        #unity-canvas { width: 100vw; height: calc(100vw * 9 / 16); }
       }
       #unity-loading-container {
         position: absolute; inset: 0;
         display: flex; flex-direction: column;
         align-items: center; justify-content: center;
+        padding: 20px; text-align: center;
         background: radial-gradient(circle at center, #141717 0%, #070808 75%);
         z-index: 10;
       }
       .krl-title {
-        font-size: clamp(26px, 5vw, 52px);
+        font-size: clamp(24px, 5vw, 52px);
         letter-spacing: 0.14em;
         font-weight: 600;
         color: #f0ece2;
         margin-bottom: 6px;
       }
       .krl-sub {
-        font-size: 14px;
-        letter-spacing: 0.08em;
+        font-size: clamp(12px, 2.2vw, 14px);
+        letter-spacing: 0.06em;
         color: #b8aa95;
-        margin-bottom: 26px;
+        margin-bottom: 24px;
       }
       .bar-track {
         width: min(360px, 78vw); height: 6px;
@@ -66,8 +79,53 @@
         font-size: 13px;
         color: #a9a295;
       }
+      #rotate-overlay {
+        position: fixed; inset: 0; z-index: 40;
+        display: none; flex-direction: column;
+        align-items: center; justify-content: center;
+        padding: 28px; text-align: center;
+        background: rgba(7, 8, 8, 0.96);
+      }
+      .phone-icon {
+        width: 54px; height: 86px;
+        border: 3px solid #e8e4da;
+        border-radius: 10px;
+        margin-bottom: 20px;
+        position: relative;
+        animation: tiltPhone 1.8s ease-in-out infinite;
+      }
+      .phone-icon::after {
+        content: ""; position: absolute;
+        bottom: 6px; left: 50%; transform: translateX(-50%);
+        width: 14px; height: 3px; border-radius: 2px;
+        background: #e8e4da;
+      }
+      @keyframes tiltPhone {
+        0%, 20% { transform: rotate(0deg); }
+        55%, 85% { transform: rotate(-90deg); }
+        100% { transform: rotate(0deg); }
+      }
+      .rotate-title {
+        font-size: 20px; font-weight: 600; color: #f0ece2;
+        margin-bottom: 8px;
+      }
+      .rotate-desc {
+        font-size: 14px; color: #b8aa95; max-width: 300px;
+        line-height: 1.5; margin-bottom: 22px;
+      }
+      .landscape-btn {
+        background: linear-gradient(90deg, #b82828, #d9382c);
+        color: #fff; border: none; border-radius: 6px;
+        padding: 12px 22px; font-size: 15px; font-weight: 600;
+        cursor: pointer; letter-spacing: 0.03em;
+      }
+      .skip-rotate {
+        margin-top: 14px; background: none; border: none;
+        color: #8f897e; font-size: 12px; text-decoration: underline;
+        cursor: pointer;
+      }
       #fs-btn {
-        position: fixed; right: 14px; bottom: 14px; z-index: 20;
+        position: fixed; right: 12px; bottom: 12px; z-index: 20;
         background: rgba(16, 18, 18, 0.72);
         color: #e8e4da;
         border: 1px solid rgba(232, 228, 218, 0.25);
@@ -77,7 +135,7 @@
       #fs-btn:hover { background: rgba(40, 42, 42, 0.9); }
       #unity-warning {
         position: fixed; top: 10px; left: 50%; transform: translateX(-50%);
-        z-index: 30; max-width: 90vw;
+        z-index: 50; max-width: 90vw;
       }
     </style>
   </head>
@@ -93,13 +151,89 @@
         </div>
       </div>
       <div id="unity-warning"></div>
-      <button id="fs-btn" title="Layar penuh">⛶ Layar penuh</button>
+      <button id="fs-btn" title="Layar penuh & Landscape">⛶ Layar penuh</button>
     </div>
+
+    <div id="rotate-overlay">
+      <div class="phone-icon"></div>
+      <div class="rotate-title">Mode Landscape</div>
+      <div class="rotate-desc">Putar HP ke posisi mendatar (landscape) atau ketuk tombol di bawah untuk langsung masuk layar penuh landscape.</div>
+      <button class="landscape-btn" id="enter-landscape-btn">↻ Masuk Mode Landscape</button>
+      <button class="skip-rotate" id="skip-rotate-btn">Lanjut tanpa memutar</button>
+    </div>
+
     <script>
+      const isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) ||
+        (navigator.maxTouchPoints > 1 && Math.min(screen.width, screen.height) < 900);
       const canvas = document.querySelector("#unity-canvas");
+      const fsContainer = document.querySelector("#unity-fullscreen-container");
       const loadingContainer = document.querySelector("#unity-loading-container");
       const progressBarFull = document.querySelector("#unity-progress-bar-full");
       const loadingStatus = document.querySelector("#loading-status");
+      const rotateOverlay = document.querySelector("#rotate-overlay");
+      let dismissRotate = false;
+      let unityInstanceRef = null;
+
+      async function enterLandscapeFullscreen() {
+        try {
+          const el = fsContainer || document.documentElement;
+          if (!document.fullscreenElement && !document.webkitFullscreenElement) {
+            if (el.requestFullscreen) await el.requestFullscreen({ navigationUI: "hide" });
+            else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
+          }
+        } catch (_) {}
+        try {
+          if (screen.orientation && screen.orientation.lock) {
+            await screen.orientation.lock("landscape");
+          }
+        } catch (_) {}
+        updateOrientationOverlay();
+      }
+
+      function updateOrientationOverlay() {
+        if (!isMobile || dismissRotate) {
+          rotateOverlay.style.display = "none";
+          return;
+        }
+        const isPortrait = window.innerHeight > window.innerWidth;
+        rotateOverlay.style.display = isPortrait ? "flex" : "none";
+      }
+
+      if (isMobile) {
+        updateOrientationOverlay();
+        window.addEventListener("resize", updateOrientationOverlay);
+        window.addEventListener("orientationchange", () => setTimeout(updateOrientationOverlay, 120));
+
+        // Auto-enter fullscreen + landscape lock on the very first touch/tap anywhere
+        const autoEnterOnce = () => {
+          enterLandscapeFullscreen();
+          window.removeEventListener("pointerdown", autoEnterOnce);
+        };
+        window.addEventListener("pointerdown", autoEnterOnce, { passive: true });
+
+        document.querySelector("#enter-landscape-btn").onclick = async () => {
+          await enterLandscapeFullscreen();
+          // If iOS Safari ignores orientation.lock, keep overlay until user physically rotates
+          if (window.innerHeight <= window.innerWidth) {
+            rotateOverlay.style.display = "none";
+          }
+        };
+        document.querySelector("#skip-rotate-btn").onclick = () => {
+          dismissRotate = true;
+          rotateOverlay.style.display = "none";
+          enterLandscapeFullscreen();
+        };
+      }
+
+      document.querySelector("#fs-btn").onclick = async () => {
+        if (isMobile) {
+          await enterLandscapeFullscreen();
+        } else if (unityInstanceRef) {
+          unityInstanceRef.SetFullscreen(1);
+        } else {
+          await enterLandscapeFullscreen();
+        }
+      };
 
       function setProgress(pct, label) {
         const clamped = Math.max(0, Math.min(100, pct));
@@ -175,17 +309,17 @@
             productVersion: "1.0",
             showBanner: unityShowBanner
           };
+          if (isMobile) {
+            config.devicePixelRatio = Math.min(window.devicePixelRatio || 1, 1.5);
+          }
 
           const unityInstance = await createUnityInstance(canvas, config, (p) => {
             setProgress(80 + p * 20, `Memulai permainan... ${Math.round(80 + p * 20)}%`);
           });
 
+          unityInstanceRef = unityInstance;
           URL.revokeObjectURL(blobDataUrl);
           loadingContainer.style.display = "none";
-
-          document.querySelector("#fs-btn").onclick = () => {
-            unityInstance.SetFullscreen(1);
-          };
         } catch (err) {
           unityShowBanner(String(err), "error");
           loadingStatus.textContent = "Terjadi kesalahan memuat game.";
